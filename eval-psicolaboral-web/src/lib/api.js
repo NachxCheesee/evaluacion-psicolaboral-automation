@@ -10,7 +10,13 @@ export function obtenerToken() {
 
 export function obtenerUsuario() {
   const raw = localStorage.getItem(SESSION);
-  return raw ? JSON.parse(raw) : null;
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    localStorage.removeItem(SESSION);
+    return null;
+  }
 }
 
 export function estaAutenticado() {
@@ -30,35 +36,37 @@ export function limpiarSesion() {
 }
 
 async function refrescarToken() {
-  const rt = localStorage.getItem(REFRESH);
-  if (!rt) return false;
+  const refreshToken = localStorage.getItem(REFRESH);
+  if (!refreshToken) return false;
+
   try {
     const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken: rt })
+      body: JSON.stringify({ refreshToken })
     });
     if (!res.ok) return false;
     guardarSesion(await res.json());
     return true;
-  } catch (_) {
+  } catch {
     return false;
   }
 }
 
 async function peticion(path, options = {}, reintentado = false) {
-  const headers = {
-    "Content-Type": "application/json",
-    ...(options.headers || {})
-  };
-  const t = obtenerToken();
-  if (t) headers.Authorization = `Bearer ${t}`;
+  const headers = { ...(options.headers || {}) };
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const token = obtenerToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   let res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
 
   if (res.status === 401 && !reintentado) {
-    const ok = await refrescarToken();
-    if (ok) {
+    const refrescado = await refrescarToken();
+    if (refrescado) {
       headers.Authorization = `Bearer ${obtenerToken()}`;
       res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
     }
@@ -69,15 +77,15 @@ async function peticion(path, options = {}, reintentado = false) {
     try {
       const body = await res.json();
       mensaje = body.message || mensaje;
-    } catch (_) {
-      // sin cuerpo
+    } catch {
+      // Respuesta sin JSON.
     }
     throw new Error(mensaje);
   }
 
   if (res.status === 204) return null;
-  const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) return res.json();
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) return res.json();
   return res;
 }
 
@@ -87,40 +95,48 @@ export async function login(correo, password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ correo, password })
   });
+
   if (!res.ok) {
     let mensaje = "Credenciales incorrectas.";
     try {
       mensaje = (await res.json()).message || mensaje;
-    } catch (_) {
-      // sin cuerpo
+    } catch {
+      // Respuesta sin JSON.
     }
     throw new Error(mensaje);
   }
+
   const data = await res.json();
   guardarSesion(data);
   return data.usuario;
 }
 
 export async function logout() {
-  const rt = localStorage.getItem(REFRESH);
-  if (rt) {
+  const refreshToken = localStorage.getItem(REFRESH);
+  if (refreshToken) {
     try {
       await fetch(`${BASE_URL}/api/auth/logout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken: rt })
+        body: JSON.stringify({ refreshToken })
       });
-    } catch (_) {
-      // ignorar
+    } catch {
+      // El cierre local es suficiente si el backend no responde.
     }
   }
   limpiarSesion();
 }
 
 export const api = {
-  get: (p) => peticion(p),
-  post: (p, body) => peticion(p, { method: "POST", body: JSON.stringify(body) }),
-  put: (p, body) => peticion(p, { method: "PUT", body: JSON.stringify(body) }),
-  patch: (p, body) => peticion(p, { method: "PATCH", body: JSON.stringify(body) }),
-  del: (p) => peticion(p, { method: "DELETE" })
+  get: (path) => peticion(path),
+  post: (path, body) => peticion(path, { method: "POST", body: JSON.stringify(body) }),
+  put: (path, body) => peticion(path, { method: "PUT", body: JSON.stringify(body) }),
+  patch: (path, body) => peticion(path, {
+    method: "PATCH",
+    body: body === undefined ? undefined : JSON.stringify(body)
+  }),
+  del: (path) => peticion(path, { method: "DELETE" }),
+  postForm: (path, formData) => peticion(path, { method: "POST", body: formData })
 };
+
+export { BASE_URL };
