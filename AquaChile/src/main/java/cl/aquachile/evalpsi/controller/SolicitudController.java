@@ -18,8 +18,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Map;
+
 import cl.aquachile.evalpsi.dto.PageResponse;
 import cl.aquachile.evalpsi.dto.solicitud.ActualizarEvaluacionRequest;
+import cl.aquachile.evalpsi.dto.solicitud.CambiarEstadoRequest;
 import cl.aquachile.evalpsi.dto.solicitud.SolicitudRequest;
 import cl.aquachile.evalpsi.dto.solicitud.SolicitudResponse;
 import cl.aquachile.evalpsi.service.GoogleDriveService;
@@ -83,6 +86,13 @@ public class SolicitudController {
         solicitudService.eliminar(id);
     }
 
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasAnyRole('ADMIN', 'EVALUADOR')")
+    public SolicitudResponse cambiarEstado(@PathVariable Long id,
+                                           @Valid @RequestBody CambiarEstadoRequest request) {
+        return solicitudService.cambiarEstado(id, request.estado());
+    }
+
     @PostMapping("/{id}/cv")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA', 'EVALUADOR')")
     public SolicitudResponse subirCv(@PathVariable Long id,
@@ -100,5 +110,11 @@ public class SolicitudController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"" + nombre + "\"")
                 .body(archivo.contenido());
+    }
+
+    @PostMapping("/{id}/analizar-ia")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALISTA', 'EVALUADOR')")
+    public Map<String, Object> analizarIa(@PathVariable Long id) {
+        return solicitudService.analizarIa(id);
     }
 }

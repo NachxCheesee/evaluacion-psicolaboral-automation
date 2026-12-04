@@ -266,8 +266,8 @@ export default function TablaSolicitudes({
                           </button>
                         )}
 
-                        {/* Borrar (solo ADMIN) */}
-                        {rol === 'ADMIN' && (
+                        {/* Borrar (ADMIN y EVALUADOR) */}
+                        {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
                           <button
                             type="button"
                             className="btn btn-outline-danger"
