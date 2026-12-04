@@ -9,7 +9,9 @@ import {
   crearSolicitud,
   actualizarSolicitud,
   guardarEvaluacion,
-  eliminarSolicitud
+  eliminarSolicitud,
+  cambiarEstado,
+  subirCv
 } from './services/solicitudes';
 import {
   listarCuentas,
@@ -112,10 +114,33 @@ export default function App() {
     setCuentas(await listarCuentas());
   };
 
+  const cargarDatosSesion = async (usuario) => {
+    try {
+      setSolicitudes(await listarSolicitudes());
+    } catch (error) {
+      // se deja vacío si falla
+    }
+    if (usuario && usuario.rol === 'ADMIN') {
+      try {
+        setCuentas(await listarCuentas());
+      } catch (error) {
+        // se deja vacío si falla
+      }
+    }
+    try {
+      setCatalogos(await listarCatalogos());
+    } catch (error) {
+      setCatalogos(CATALOGOS_DEMO);
+    }
+  };
+
   const handleLogin = async (correo, password) => {
     try {
       const encontrado = await backendApi.login(correo, password);
       setUsuarioActual(encontrado);
+      setModoDemo(false);
+      setErrorConexion('');
+      cargarDatosSesion(encontrado);
       return encontrado;
     } catch (backendError) {
       if (modoDemo) {
@@ -157,7 +182,7 @@ export default function App() {
     setUsuarioActual(null);
   };
 
-  const handleCrearSolicitud = async (nueva) => {
+  const handleCrearSolicitud = async (nueva, archivo = null) => {
     if (modoDemo) {
       const creada = {
         ...nueva,
@@ -170,6 +195,9 @@ export default function App() {
     }
 
     const resultado = await crearSolicitud(nueva, usuarioActual?.id ?? null);
+    if (archivo && resultado?.id) {
+      await subirCv(resultado.id, archivo);
+    }
     await refrescarSolicitudes();
     return resultado;
   };
@@ -234,6 +262,17 @@ export default function App() {
     await guardarEvaluacion(solicitudEvaluada, usuarioActual.id);
     await refrescarSolicitudes();
     return solicitudEvaluada;
+  };
+
+  const handleCambiarEstado = async (id, estado) => {
+    if (modoDemo) {
+      setSolicitudes((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, estado } : s))
+      );
+      return;
+    }
+    await cambiarEstado(id, estado);
+    await refrescarSolicitudes();
   };
 
   const handleCrearUsuario = async (nuevo) => {
@@ -359,6 +398,7 @@ export default function App() {
               onEditarSolicitud={handleEditarSolicitud}
               onEliminarSolicitud={handleEliminarSolicitud}
               onGuardarEvaluacion={handleGuardarEvaluacion}
+              onCambiarEstado={handleCambiarEstado}
               cuentas={cuentas}
               onCrearUsuario={handleCrearUsuario}
               onEditarUsuario={handleEditarUsuario}

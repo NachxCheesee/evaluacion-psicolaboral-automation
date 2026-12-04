@@ -22,6 +22,7 @@ export default function FormularioSolicitud({
 
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [cvFile, setCvFile] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -30,6 +31,7 @@ export default function FormularioSolicitud({
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
+    setCvFile(file || null);
     setFormData((prev) => ({
       ...prev,
       cvArchivo: file ? file.name : null
@@ -60,7 +62,7 @@ export default function FormularioSolicitud({
     setGuardando(true);
 
     try {
-      await onCrearSolicitud(nuevaSolicitud);
+      await onCrearSolicitud(nuevaSolicitud, cvFile);
 
       setFormData({
         rut: '',

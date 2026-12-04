@@ -1,4 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
+import { analizarCvIA } from '../../services/ia';
+
+function badgeColor(p) {
+  if (p == null) return 'bg-secondary';
+  if (p >= 70) return 'bg-success';
+  if (p >= 40) return 'bg-warning';
+  return 'bg-danger';
+}
 
 export default function ModalEvaluacion({
   solicitud,
@@ -6,7 +14,9 @@ export default function ModalEvaluacion({
   onClose,
   onCerrar,
   onGuardarEvaluacion,
-  onGuardar
+  onGuardar,
+  onCambiarEstado,
+  onEliminar
 }) {
   const cerrarModal = onClose || onCerrar || (() => {});
   const guardar = onGuardarEvaluacion || onGuardar || (() => {});
@@ -21,7 +31,8 @@ export default function ModalEvaluacion({
   const [fechaEntrevista, setFechaEntrevista] = useState(solicitud?.fechaEntrevista || '');
   const [observacionesEvaluador, setObservacionesEvaluador] = useState(solicitud?.observacionesEvaluador || '');
   const [resultado, setResultado] = useState(solicitud?.resultado || '');
-  const estado = solicitud?.estado || 'En proceso';
+  const [estadoActual, setEstadoActual] = useState(solicitud?.estado || 'Pendiente');
+  const [iniciandoEntrevista, setIniciandoEntrevista] = useState(false);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -37,6 +48,10 @@ export default function ModalEvaluacion({
   const cvInputRef = useRef(null);
   const pautaInputRef = useRef(null);
   const informeInputRef = useRef(null);
+
+  const [analisisIa, setAnalisisIa] = useState(null);
+  const [cargandoIA, setCargandoIA] = useState(false);
+  const [errorIA, setErrorIA] = useState('');
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -69,12 +84,36 @@ export default function ModalEvaluacion({
     e.target.value = '';
   };
 
+  const handleIniciarEntrevista = async () => {
+    if (!onCambiarEstado) return;
+    setIniciandoEntrevista(true);
+    try {
+      await onCambiarEstado(solicitud.id, 'En proceso');
+      setEstadoActual('En proceso');
+    } catch (err) {
+      setError(err.message || 'No fue posible iniciar la entrevista.');
+    } finally {
+      setIniciandoEntrevista(false);
+    }
+  };
+
+  const handleEliminar = async () => {
+    if (!onEliminar) return;
+    if (!window.confirm('¿Seguro que quieres eliminar este postulante?')) return;
+    try {
+      await onEliminar(solicitud.id);
+      cerrarModal();
+    } catch (err) {
+      setError(err.message || 'No fue posible eliminar el postulante.');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setGuardando(true);
 
-    const nuevoEstado = resultado ? 'Finalizada' : (fechaEntrevista ? 'En proceso' : estado);
+    const nuevoEstado = resultado ? 'Finalizada' : (fechaEntrevista ? 'En proceso' : estadoActual);
 
     // Asignación de nombres si dictaminó y no adjuntó archivo manual
     const nombreInformeFinal = informeArchivo || (resultado ? `Informe_Psicolaboral_${solicitud.candidato.replace(/\s+/g, '_')}.pdf` : '');
@@ -95,6 +134,20 @@ export default function ModalEvaluacion({
       setError(err.message || 'No fue posible guardar la evaluación.');
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const handleAnalizarIA = async () => {
+    setErrorIA('');
+    setCargandoIA(true);
+    setAnalisisIa(null);
+    try {
+      const resultadoIA = await analizarCvIA(solicitud.id);
+      setAnalisisIa(resultadoIA);
+    } catch (err) {
+      setErrorIA(err.message || 'No fue posible analizar el CV.');
+    } finally {
+      setCargandoIA(false);
     }
   };
 
@@ -146,8 +199,117 @@ export default function ModalEvaluacion({
                   <span className={`badge ${solicitud.origen === 'Interno' ? 'bg-primary' : 'bg-secondary'}`}>
                     {solicitud.origen || 'Externo'}
                   </span>
-                  <span className="badge bg-dark">{solicitud.estado}</span>
+                  <span className="badge bg-dark">{estadoActual}</span>
                 </div>
+              </div>
+
+              {estadoActual === 'Pendiente' && (
+                <div className="mb-3 text-end">
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary btn-sm"
+                    onClick={handleIniciarEntrevista}
+                    disabled={iniciandoEntrevista}
+                  >
+                    {iniciandoEntrevista ? (
+                      <><span className="spinner-border spinner-border-sm me-1"></span>Iniciando...</>
+                    ) : (
+                      <><i className="bi bi-play-circle me-1"></i>Iniciar entrevista</>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {estadoActual === 'En proceso' && (
+                <div className="mb-3 text-muted small">
+                  <i className="bi bi-hourglass-split me-1"></i>Entrevista en proceso
+                </div>
+              )}
+
+              {/* Asistente IA: compatibilidad CV vs cargo */}
+              <div className="mb-4">
+                <div className="d-flex align-items-center justify-content-between mb-2">
+                  <label className="form-label small fw-bold text-dark d-flex align-items-center gap-1 mb-0">
+                    <i className="bi bi-stars text-primary"></i>
+                    <span>Análisis de Compatibilidad con IA</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={handleAnalizarIA}
+                    disabled={cargandoIA}
+                  >
+                    {cargandoIA ? (
+                      <><span className="spinner-border spinner-border-sm me-1"></span>Analizando...</>
+                    ) : (
+                      <><i className="bi bi-stars me-1"></i>Analizar CV con IA</>
+                    )}
+                  </button>
+                </div>
+
+                {errorIA && <div className="alert alert-warning py-2 small mb-2">{errorIA}</div>}
+
+                {analisisIa && (
+                  <div className="card border" style={{ backgroundColor: 'var(--aqua-bg)' }}>
+                    <div className="card-body p-3">
+                      <div className="d-flex align-items-center gap-2 mb-2">
+                        <span className="small fw-semibold text-dark">Compatibilidad:</span>
+                        <span className={`badge ${badgeColor(analisisIa.porcentajeCompatibilidad)}`}>
+                          {analisisIa.porcentajeCompatibilidad != null ? `${analisisIa.porcentajeCompatibilidad}%` : '—'}
+                        </span>
+                      </div>
+
+                      {analisisIa.resumen && <p className="small text-muted mb-2">{analisisIa.resumen}</p>}
+
+                      {Array.isArray(analisisIa.fortalezas) && analisisIa.fortalezas.length > 0 && (
+                        <div className="mb-2">
+                          <div className="small fw-semibold text-success mb-1"><i className="bi bi-check-circle me-1"></i>Fortalezas</div>
+                          <ul className="small text-muted mb-0 ps-3">
+                            {analisisIa.fortalezas.map((f, i) => <li key={i}>{f}</li>)}
+                          </ul>
+                        </div>
+                      )}
+
+                      {Array.isArray(analisisIa.brechas) && analisisIa.brechas.length > 0 && (
+                        <div className="mb-2">
+                          <div className="small fw-semibold text-warning mb-1"><i className="bi bi-exclamation-circle me-1"></i>Brechas</div>
+                          <ul className="small text-muted mb-0 ps-3">
+                            {analisisIa.brechas.map((b, i) => <li key={i}>{b}</li>)}
+                          </ul>
+                        </div>
+                      )}
+
+                      {Array.isArray(analisisIa.alertasInconsistencias) && analisisIa.alertasInconsistencias.length > 0 && (
+                        <div className="mb-2">
+                          <div className="small fw-semibold text-danger mb-1"><i className="bi bi-bell me-1"></i>Alertas a verificar</div>
+                          <ul className="small text-muted mb-0 ps-3">
+                            {analisisIa.alertasInconsistencias.map((a, i) => (
+                              <li key={i}>
+                                {typeof a === 'string' ? a : a.descripcion}
+                                {typeof a === 'object' && a.severidad ? ` (${a.severidad})` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {Array.isArray(analisisIa.preguntasSugeridas) && analisisIa.preguntasSugeridas.length > 0 && (
+                        <div className="mb-2">
+                          <div className="small fw-semibold text-dark mb-1"><i className="bi bi-chat-dots me-1"></i>Preguntas sugeridas para la entrevista</div>
+                          <ol className="small text-muted mb-0 ps-3">
+                            {analisisIa.preguntasSugeridas.map((p, i) => <li key={i}>{p}</li>)}
+                          </ol>
+                        </div>
+                      )}
+
+                      {analisisIa.limitaciones && (
+                        <p className="small text-muted fst-italic mb-0 border-top pt-2 mt-2">
+                          <i className="bi bi-info-circle me-1"></i>{analisisIa.limitaciones}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 2. Documentos del Expediente (CV, Pauta e Informe con menú de 3 puntos) */}
@@ -415,6 +577,16 @@ export default function ModalEvaluacion({
                   value={observacionesEvaluador}
                   onChange={(e) => setObservacionesEvaluador(e.target.value)}
                 ></textarea>
+              </div>
+
+              <div className="border-top pt-3 mt-3">
+                <button
+                  type="button"
+                  className="btn btn-outline-danger btn-sm"
+                  onClick={handleEliminar}
+                >
+                  <i className="bi bi-trash me-1"></i>Eliminar postulante
+                </button>
               </div>
             </div>
 

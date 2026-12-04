@@ -1,4 +1,5 @@
 import { llamarRpc } from "./conexion";
+import { api } from "../lib/api";
 
 export const CONFIGURACION_IA_DEMO = {
   id: 1,
@@ -181,4 +182,9 @@ export async function guardarAnalisisIASolicitud(
     p_analisis: analisis,
     p_usuario_id: usuarioId
   });
+}
+
+// Análisis de compatibilidad CV vs cargo usando OpenAI (backend)
+export async function analizarCvIA(solicitudId) {
+  return api.post(`/api/solicitudes/${solicitudId}/analizar-ia`, {});
 }

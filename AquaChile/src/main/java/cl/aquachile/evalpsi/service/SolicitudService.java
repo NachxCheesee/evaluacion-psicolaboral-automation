@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
@@ -30,8 +31,10 @@ import cl.aquachile.evalpsi.exception.PostulacionesExcedidasException;
 import cl.aquachile.evalpsi.mapper.SolicitudMapper;
 import cl.aquachile.evalpsi.model.Evaluacion;
 import cl.aquachile.evalpsi.model.Oferta;
+import cl.aquachile.evalpsi.model.Postulacion;
 import cl.aquachile.evalpsi.model.Postulante;
 import cl.aquachile.evalpsi.model.Solicitud;
+import cl.aquachile.evalpsi.repository.PostulacionRepository;
 import cl.aquachile.evalpsi.repository.SolicitudRepository;
 import jakarta.persistence.criteria.Predicate;
 
@@ -48,15 +51,21 @@ public class SolicitudService {
     private final GoogleDriveService googleDriveService;
     private final EmailService emailService;
     private final CvValidator cvValidator;
+    private final IaService iaService;
+    private final PostulacionRepository postulacionRepository;
 
     public SolicitudService(SolicitudRepository solicitudRepository,
                             GoogleDriveService googleDriveService,
                             EmailService emailService,
-                            CvValidator cvValidator) {
+                            CvValidator cvValidator,
+                            IaService iaService,
+                            PostulacionRepository postulacionRepository) {
         this.solicitudRepository = solicitudRepository;
         this.googleDriveService = googleDriveService;
         this.emailService = emailService;
         this.cvValidator = cvValidator;
+        this.iaService = iaService;
+        this.postulacionRepository = postulacionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -264,6 +273,60 @@ public class SolicitudService {
             throw new PostulacionesExcedidasException(
                     "Ya alcanzaste el máximo de " + MAX_POSTULACIONES_DIA + " postulaciones por día.");
         }
+    }
+
+    @Transactional
+    public Map<String, Object> analizarIa(Long id) {
+        Solicitud solicitud = buscar(id);
+        String fileId = solicitud.getCvDriveFileId();
+        if (fileId == null || fileId.isBlank()) {
+            throw new NotFoundException("La solicitud no tiene un CV adjunto.");
+        }
+
+        GoogleDriveService.Archivo archivo = googleDriveService.descargar(fileId);
+        String perfilCargo = construirPerfilCargo(solicitud);
+
+        Map<String, Object> analisis = iaService.analizarCv(
+                archivo.contenido(), solicitud.getCargo(), perfilCargo);
+
+        Evaluacion evaluacion = solicitud.getEvaluacion();
+        if (evaluacion == null) {
+            evaluacion = Evaluacion.vacia();
+        }
+        evaluacion.setAnalisisIa(analisis);
+        solicitud.setEvaluacion(evaluacion);
+        solicitudRepository.save(solicitud);
+
+        return analisis;
+    }
+
+    private String construirPerfilCargo(Solicitud solicitud) {
+        return postulacionRepository.findBySolicitudId(solicitud.getId())
+                .map(Postulacion::getOferta)
+                .map(oferta -> {
+                    StringBuilder sb = new StringBuilder("Cargo: ").append(oferta.getCargo()).append("\n");
+                    if (oferta.getDescripcion() != null) {
+                        sb.append("Descripción: ").append(oferta.getDescripcion()).append("\n");
+                    }
+                    if (oferta.getFunciones() != null) {
+                        sb.append("Funciones: ").append(oferta.getFunciones()).append("\n");
+                    }
+                    if (oferta.getRequisitos() != null) {
+                        sb.append("Requisitos: ").append(oferta.getRequisitos()).append("\n");
+                    }
+                    return sb.toString();
+                })
+                .orElseGet(() -> "Cargo: " + solicitud.getCargo()
+                        + (solicitud.getFamiliaCargo() != null
+                                ? " (" + solicitud.getFamiliaCargo() + ")"
+                                : ""));
+    }
+
+    @Transactional
+    public SolicitudResponse cambiarEstado(Long id, String estado) {
+        Solicitud solicitud = buscar(id);
+        solicitud.setEstado(SolicitudMapper.parseEstado(estado, solicitud.getEstado()));
+        return SolicitudMapper.toResponse(solicitudRepository.save(solicitud));
     }
 
     private Solicitud buscar(Long id) {

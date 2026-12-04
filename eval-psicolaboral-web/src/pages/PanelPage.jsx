@@ -30,6 +30,7 @@ export default function PanelPage({
   onEditarSolicitud,
   onEliminarSolicitud,
   onGuardarEvaluacion,
+  onCambiarEstado,
   cuentas = [],
   onCrearUsuario,
   onEditarUsuario,
@@ -131,8 +132,8 @@ export default function PanelPage({
               <FormularioSolicitud
                 usuarioActual={usuarioActual}
                 cargos={cargos}
-                onCrearSolicitud={async (nueva) => {
-                  await onCrearSolicitud(nueva);
+                onCrearSolicitud={async (nueva, archivo) => {
+                  await onCrearSolicitud(nueva, archivo);
                   setMostrarFormSolicitud(false);
                 }}
               />
@@ -220,6 +221,8 @@ export default function PanelPage({
             await onGuardarEvaluacion(evaluada);
             setModalEvaluar(null);
           }}
+          onCambiarEstado={onCambiarEstado}
+          onEliminar={onEliminarSolicitud}
         />
       )}
 

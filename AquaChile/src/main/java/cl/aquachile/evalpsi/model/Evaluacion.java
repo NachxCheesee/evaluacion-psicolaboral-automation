@@ -1,5 +1,7 @@
 package cl.aquachile.evalpsi.model;
 
+import java.util.Map;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,6 +20,7 @@ public class Evaluacion {
     private String observacionesEvaluador;
     private String archivoTranscripcion;
     private String archivoInformeFinal;
+    private Map<String, Object> analisisIa;
 
     public static Evaluacion vacia() {
         return Evaluacion.builder()
