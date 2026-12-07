@@ -9,7 +9,7 @@ const jsonResponse = (data, status = 200) => ({
 
 describe('lib/api JWT', () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     vi.resetModules();
     vi.unstubAllGlobals();
   });
@@ -36,9 +36,9 @@ describe('lib/api JWT', () => {
   });
 
   it('envía token, refresca en 401 y soporta POST/PUT/PATCH/DELETE/FormData', async () => {
-    localStorage.setItem('aquachile_access_token', 'viejo');
-    localStorage.setItem('aquachile_refresh_token', 'refresh');
-    localStorage.setItem('aquachile_session', JSON.stringify({ id: 1 }));
+    sessionStorage.setItem('aquachile_access_token', 'viejo');
+    sessionStorage.setItem('aquachile_refresh_token', 'refresh');
+    sessionStorage.setItem('aquachile_session', JSON.stringify({ id: 1 }));
 
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({}, 401))
@@ -70,19 +70,19 @@ describe('lib/api JWT', () => {
   });
 
   it('limpia sesión al cerrar sesión aunque falle el backend', async () => {
-    localStorage.setItem('aquachile_refresh_token', 'refresh');
-    localStorage.setItem('aquachile_access_token', 'access');
+    sessionStorage.setItem('aquachile_refresh_token', 'refresh');
+    sessionStorage.setItem('aquachile_access_token', 'access');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('sin red')));
 
     const { logout, obtenerToken } = await import('../lib/api');
     await logout();
 
     expect(obtenerToken()).toBeNull();
-    expect(localStorage.getItem('aquachile_refresh_token')).toBeNull();
+    expect(sessionStorage.getItem('aquachile_refresh_token')).toBeNull();
   });
 
   it('maneja respuestas no JSON y errores sin mensaje', async () => {
-    localStorage.setItem('aquachile_access_token', 'access');
+    sessionStorage.setItem('aquachile_access_token', 'access');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,
       status: 500,

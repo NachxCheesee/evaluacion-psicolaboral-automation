@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 // Quita tildes y pasa a minúsculas para búsquedas flexibles
 const normalizarTexto = (texto) => {
@@ -32,6 +32,17 @@ export default function TablaSolicitudes({
   const elementosPorPagina = 5;
 
   const rol = usuarioActual?.rol || '';
+  const [menuAbierto, setMenuAbierto] = useState(null);
+
+  const toggleMenu = (id) => {
+    setMenuAbierto((prev) => (prev === id ? null : id));
+  };
+
+  useEffect(() => {
+    const cerrar = () => setMenuAbierto(null);
+    document.addEventListener('click', cerrar);
+    return () => document.removeEventListener('click', cerrar);
+  }, []);
 
   // Filtrado robusto por nombre, RUT, cargo u origen
   const solicitudesFiltradas = solicitudes.filter((item) => {
@@ -107,7 +118,7 @@ export default function TablaSolicitudes({
 
   const getBadgeCompatibilidad = (item) => {
     const valor = getCompatibilidad(item);
-    if (valor === null) return 'bg-light text-muted border';
+    if (valor === null) return 'bg-light text-muted';
     if (valor >= 80) return 'bg-success';
     if (valor >= 60) return 'bg-warning text-dark';
     return 'bg-danger';
@@ -231,51 +242,74 @@ export default function TablaSolicitudes({
                       )}
                     </td>
                     <td className="text-end">
-                      <div className="btn-group btn-group-sm">
-                        {/* Ver (Todos) */}
+                      <div className="d-inline-flex align-items-center gap-1 position-relative">
                         <button
                           type="button"
-                          className="btn btn-outline-secondary"
+                          className="btn btn-outline-secondary btn-sm"
                           onClick={() => onVerDetalle(item)}
                           title="Ver Expediente"
                         >
-                          Ver
+                          <i className="bi bi-eye me-1"></i>Ver
                         </button>
 
-                        {/* Evaluar (ADMIN y EVALUADOR) */}
-                        {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
-                          <button
-                            type="button"
-                            className="btn btn-outline-primary"
-                            onClick={() => onEvaluar(item)}
-                            title="Evaluar o agendar"
-                          >
-                            Evaluar
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm px-2"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleMenu(item.id);
+                          }}
+                          title="Más acciones"
+                        >
+                          <i className="bi bi-three-dots-vertical"></i>
+                        </button>
 
-                        {/* Editar (ADMIN, EVALUADOR y ANALISTA) */}
-                        {(rol === 'ADMIN' || rol === 'EVALUADOR' || rol === 'ANALISTA') && (
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary"
-                            onClick={() => onEditar(item)}
-                            title="Editar Datos"
+                        {menuAbierto === item.id && (
+                          <div
+                            className="dropdown-menu show shadow-sm position-absolute end-0 mt-1 py-1"
+                            style={{ top: '100%', zIndex: 1060, minWidth: '190px' }}
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            Editar
-                          </button>
-                        )}
+                            {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
+                              <button
+                                type="button"
+                                className="dropdown-item small py-2"
+                                onClick={() => {
+                                  onEvaluar(item);
+                                  setMenuAbierto(null);
+                                }}
+                              >
+                                <i className="bi bi-clipboard2-pulse me-2 text-primary"></i>Evaluar
+                              </button>
+                            )}
 
-                        {/* Borrar (ADMIN y EVALUADOR) */}
-                        {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={() => onEliminar(item)}
-                            title="Eliminar Registro"
-                          >
-                            Borrar
-                          </button>
+                            <button
+                              type="button"
+                              className="dropdown-item small py-2"
+                              onClick={() => {
+                                onEditar(item);
+                                setMenuAbierto(null);
+                              }}
+                            >
+                              <i className="bi bi-pencil me-2 text-secondary"></i>Editar
+                            </button>
+
+                            {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
+                              <>
+                                <div className="dropdown-divider my-1"></div>
+                                <button
+                                  type="button"
+                                  className="dropdown-item small py-2 text-danger"
+                                  onClick={() => {
+                                    onEliminar(item);
+                                    setMenuAbierto(null);
+                                  }}
+                                >
+                                  <i className="bi bi-trash me-2"></i>Eliminar
+                                </button>
+                              </>
+                            )}
+                          </div>
                         )}
                       </div>
                     </td>

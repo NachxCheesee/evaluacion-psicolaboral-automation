@@ -5,16 +5,16 @@ const REFRESH = "aquachile_refresh_token";
 const SESSION = "aquachile_session";
 
 export function obtenerToken() {
-  return localStorage.getItem(ACCESS);
+  return sessionStorage.getItem(ACCESS);
 }
 
 export function obtenerUsuario() {
-  const raw = localStorage.getItem(SESSION);
+  const raw = sessionStorage.getItem(SESSION);
   if (!raw) return null;
   try {
     return JSON.parse(raw);
   } catch {
-    localStorage.removeItem(SESSION);
+    sessionStorage.removeItem(SESSION);
     return null;
   }
 }
@@ -24,19 +24,19 @@ export function estaAutenticado() {
 }
 
 function guardarSesion(data) {
-  localStorage.setItem(ACCESS, data.accessToken);
-  localStorage.setItem(REFRESH, data.refreshToken);
-  localStorage.setItem(SESSION, JSON.stringify(data.usuario));
+  sessionStorage.setItem(ACCESS, data.accessToken);
+  sessionStorage.setItem(REFRESH, data.refreshToken);
+  sessionStorage.setItem(SESSION, JSON.stringify(data.usuario));
 }
 
 export function limpiarSesion() {
-  localStorage.removeItem(ACCESS);
-  localStorage.removeItem(REFRESH);
-  localStorage.removeItem(SESSION);
+  sessionStorage.removeItem(ACCESS);
+  sessionStorage.removeItem(REFRESH);
+  sessionStorage.removeItem(SESSION);
 }
 
 async function refrescarToken() {
-  const refreshToken = localStorage.getItem(REFRESH);
+  const refreshToken = sessionStorage.getItem(REFRESH);
   if (!refreshToken) return false;
 
   try {
@@ -112,7 +112,7 @@ export async function login(correo, password) {
 }
 
 export async function logout() {
-  const refreshToken = localStorage.getItem(REFRESH);
+  const refreshToken = sessionStorage.getItem(REFRESH);
   if (refreshToken) {
     try {
       await fetch(`${BASE_URL}/api/auth/logout`, {
