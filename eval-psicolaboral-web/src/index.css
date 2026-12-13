@@ -68,7 +68,6 @@ body {
 .navbar.bg-dark .badge.bg-secondary {
   background-color: #EFF3F6 !important;
   color: var(--aqua-slate) !important;
-  border: 1px solid #D6E0E6 !important;
   font-weight: 600;
 }
 
@@ -147,7 +146,6 @@ body {
 .bg-primary-subtle {
   background-color: #FDF0EB !important;
   color: var(--aqua-salmon) !important;
-  border: 1px solid #FAD7C8 !important;
 }
 
 .border-primary-subtle {
@@ -161,7 +159,6 @@ body {
 .badge-pendiente {
   background-color: #FEF6E4 !important;
   color: #8C5B06 !important;
-  border: 1px solid #F7E1B5 !important;
   font-weight: 600;
 }
 
@@ -171,7 +168,6 @@ body {
 .bg-info-subtle {
   background-color: #E8EFF3 !important;
   color: var(--aqua-slate) !important;
-  border: 1px solid #C8D7E1 !important;
   font-weight: 600;
 }
 
@@ -180,7 +176,6 @@ body {
 .badge-finalizada {
   background-color: #EBF5EE !important;
   color: #1F6B2E !important;
-  border: 1px solid #CEE8D3 !important;
   font-weight: 600;
 }
 
@@ -191,7 +186,6 @@ body {
 .table .badge.bg-primary-subtle {
   background-color: #EAF0F6 !important;
   color: var(--aqua-slate) !important;
-  border: 1px solid #CCDCE8 !important;
   font-weight: 600;
 }
 
@@ -199,7 +193,6 @@ body {
 .table .badge.bg-secondary {
   background-color: #EFF2F5 !important;
   color: #556270 !important;
-  border: 1px solid #E2E8F0 !important;
   font-weight: 500;
 }
 
@@ -266,7 +259,6 @@ body {
 .badge-rol-analista {
   background-color: #EDF2F7 !important;
   color: #2D3748 !important;
-  border: 1px solid #CBD5E0 !important;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 4px;
@@ -275,7 +267,6 @@ body {
 .badge-rol-evaluador {
   background-color: #FDF2ED !important;
   color: #C05621 !important;
-  border: 1px solid #FBD38D !important;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 4px;
@@ -284,7 +275,6 @@ body {
 .badge-sesion-activa {
   background-color: transparent !important;
   color: var(--aqua-salmon) !important;
-  border: 1px solid var(--aqua-salmon) !important;
   font-weight: 500;
   font-size: 0.72rem;
   padding: 2px 6px;
@@ -413,4 +403,15 @@ body {
 .border-secondary,
 .border-dark {
   border-color: var(--aqua-text-dark) !important;
+}
+
+/* 17. Botones outline secundarios: reforzar affordance de boton */
+.btn-outline-secondary {
+  border-width: 1.5px;
+}
+
+.btn-outline-secondary:hover {
+  background-color: #EFF3F6 !important;
+  border-color: var(--aqua-slate) !important;
+  color: var(--aqua-text-dark) !important;
 }

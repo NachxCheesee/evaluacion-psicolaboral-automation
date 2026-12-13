@@ -32,10 +32,10 @@ import OfertaDetallePage from './pages/OfertaDetallePage';
 
 function leerSesionGuardada() {
   try {
-    const guardada = localStorage.getItem('aquachile_session');
+    const guardada = sessionStorage.getItem('aquachile_session');
     return guardada ? JSON.parse(guardada) : null;
   } catch {
-    localStorage.removeItem('aquachile_session');
+    sessionStorage.removeItem('aquachile_session');
     return null;
   }
 }
@@ -51,44 +51,47 @@ export default function App() {
   const [usuarioActual, setUsuarioActual] = useState(leerSesionGuardada);
   const [modoDemo, setModoDemo] = useState(!supabaseConfigurado);
   const [cargando, setCargando] = useState(supabaseConfigurado);
-  const [errorConexion, setErrorConexion] = useState('');
   const mostrarAccesosDemo =
     modoDemo ||
     import.meta.env.DEV ||
     import.meta.env.VITE_MOSTRAR_ACCESOS_DEMO === 'true';
 
   useEffect(() => {
-    if (!supabaseConfigurado) return undefined;
+    if (!backendApi.estaAutenticado()) {
+      setCargando(false);
+      return undefined;
+    }
 
     let activo = true;
 
     async function cargarDatos() {
+      const usuario = backendApi.obtenerUsuario();
+
       try {
-        const [solicitudesDb, cuentasDb, catalogosDb] = await Promise.all([
+        const [solicitudesDb, catalogosDb] = await Promise.all([
           listarSolicitudes(),
-          listarCuentas(),
           listarCatalogos()
         ]);
-
         if (!activo) return;
-
         setSolicitudes(solicitudesDb);
-        setCuentas(cuentasDb);
         setCatalogos(catalogosDb);
         setModoDemo(false);
-        setErrorConexion('');
       } catch (error) {
         if (!activo) return;
-
         setSolicitudes(SOLICITUDES_INICIALES);
-        setCuentas(CUENTAS_AUTORIZADAS);
         setCatalogos(CATALOGOS_DEMO);
         setModoDemo(true);
-        setErrorConexion(
-          `No se pudo cargar Supabase. Se muestran datos demo. ${error.message}`
-        );
       } finally {
         if (activo) setCargando(false);
+      }
+
+      if (usuario?.rol === 'ADMIN') {
+        try {
+          const cuentasDb = await listarCuentas();
+          if (activo) setCuentas(cuentasDb);
+        } catch (error) {
+          if (activo) setCuentas(CUENTAS_AUTORIZADAS);
+        }
       }
     }
 
@@ -100,9 +103,9 @@ export default function App() {
 
   useEffect(() => {
     if (usuarioActual) {
-      localStorage.setItem('aquachile_session', JSON.stringify(usuarioActual));
+      sessionStorage.setItem('aquachile_session', JSON.stringify(usuarioActual));
     } else {
-      localStorage.removeItem('aquachile_session');
+      sessionStorage.removeItem('aquachile_session');
     }
   }, [usuarioActual]);
 
@@ -139,7 +142,6 @@ export default function App() {
       const encontrado = await backendApi.login(correo, password);
       setUsuarioActual(encontrado);
       setModoDemo(false);
-      setErrorConexion('');
       cargarDatosSesion(encontrado);
       return encontrado;
     } catch (backendError) {
@@ -345,12 +347,6 @@ export default function App() {
 
   return (
     <>
-      {errorConexion && (
-        <div className="alert alert-warning rounded-0 mb-0 py-2 small text-center" role="alert">
-          {errorConexion}
-        </div>
-      )}
-
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/home" element={<HomePage />} />

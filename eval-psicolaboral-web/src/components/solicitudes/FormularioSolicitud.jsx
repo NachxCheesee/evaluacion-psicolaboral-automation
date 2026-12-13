@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import { FAMILIAS_CARGO } from '../../data/mockData';
 
+const formatearRut = (texto) => {
+  const limpio = texto.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (limpio.length <= 1) return limpio;
+  const cuerpo = limpio.slice(0, -1);
+  const dv = limpio.slice(-1);
+  let cuerpoFormateado = '';
+  for (let i = cuerpo.length - 1, j = 0; i >= 0; i--, j++) {
+    if (j > 0 && j % 3 === 0) cuerpoFormateado = '.' + cuerpoFormateado;
+    cuerpoFormateado = cuerpo.charAt(i) + cuerpoFormateado;
+  }
+  return `${cuerpoFormateado}-${dv}`;
+};
+
 export default function FormularioSolicitud({
   onCrearSolicitud,
   usuarioActual,
@@ -101,6 +114,10 @@ export default function FormularioSolicitud({
                 placeholder="12.345.678-9"
                 value={formData.rut}
                 onChange={handleChange}
+                onBlur={(e) => {
+                  const formateado = formatearRut(e.target.value);
+                  setFormData((prev) => ({ ...prev, rut: formateado }));
+                }}
                 required
               />
             </div>
