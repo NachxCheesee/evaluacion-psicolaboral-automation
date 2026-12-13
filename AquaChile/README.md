@@ -1,108 +1,163 @@
-# AquaChile — Microservicio de Evaluaciones Psicolaborales
+# AquaChile - Backend Spring Boot
 
-Backend en **Spring Boot** para el sistema de gestión de evaluaciones psicolaborales
-de AquaChile. Reemplaza progresivamente el acceso directo del frontend React a
-Supabase por una API REST segura con autenticación JWT y autorización por roles.
+API REST para el sistema de reclutamiento y evaluación psicolaboral de
+AquaChile. Gestiona autenticación JWT, solicitudes, usuarios, ofertas,
+postulaciones públicas, CV en Google Drive y análisis de compatibilidad con IA.
+
+---
 
 ## Stack
 
-| Componente | Versión |
+| Componente | Versión / tecnología |
 |---|---|
 | Java | 17 |
 | Spring Boot | 4.1.2 |
 | Maven | Wrapper incluido (`mvnw`) |
-| Base de datos | PostgreSQL (Supabase, Session Pooler) |
-| Seguridad | Spring Security + BCrypt + JWT (JJWT 0.12.6) |
+| Base de datos | PostgreSQL en Supabase |
+| Seguridad | Spring Security + BCrypt + JWT + refresh tokens |
 | Documentación | Springdoc OpenAPI / Swagger UI |
+| Almacenamiento CV | Google Drive API |
+| IA | Groq API |
+| Correos | Resend |
+| Extracción de texto | Apache Tika |
+| Rate limiting | Bucket4j |
+| Pruebas | JUnit 5 + Mockito + JaCoCo |
+
+---
 
 ## Estado del proyecto
 
-- ✅ **Parte 1:** esqueleto del microservicio, dependencias, CORS, seguridad base,
-  manejo global de errores y endpoint de salud.
-- ✅ **Parte 2 (este commit):** conexión con Supabase, entidades JPA, login/logout
-  con JWT + refresh tokens, CRUD de solicitudes y usuarios, roles con
-  `@PreAuthorize`, carga de evaluación en `jsonb` y migración SQL aditiva.
-- ⏳ **Parte 3:** pruebas unitarias/integración y migración del frontend al backend.
+Implementado:
+
+- Login, refresh token, logout y autorización por roles.
+- CRUD de solicitudes y usuarios.
+- Evaluaciones psicolaborales y cambio de estado.
+- CRUD de ofertas para ADMIN y ANALISTA.
+- Portal público de ofertas.
+- Postulación pública con CV y creación automática de solicitud.
+- Integración con Google Drive.
+- Análisis IA con Groq.
+- Correos con Resend.
+- Rate limiting.
+- Pruebas unitarias y cobertura con JaCoCo.
+
+---
 
 ## Requisitos
 
-- **JDK 17** (el proyecto compila con `<java.version>17</java.version>`).
-- No necesitas instalar Maven: el proyecto incluye **Maven Wrapper**.
-- Credenciales del **Session Pooler** de Supabase.
+- JDK 17.
+- Proyecto Supabase con PostgreSQL.
+- Credenciales del Session Pooler.
+- Credenciales OAuth de Google Drive para probar CV.
+- API key de Groq para probar IA.
+- Opcional: API key de Resend.
 
-> Si usas otra versión de Java, el proyecto puede compilar, pero la configuración
-> oficial y las pruebas se hacen con JDK 17.
+No es necesario instalar Maven; se usa el wrapper incluido.
 
-## Puesta en marcha
+---
 
-### 1. Preparar la base de datos
+## Configuración
 
-En el **SQL Editor de Supabase**, ejecutar en orden:
+### 1. Base de datos
+
+En `eval-psicolaboral-web/supabase/` están los scripts SQL.
+
+Para una base vacía:
 
 ```text
-eval-psicolaboral-web/supabase/schema.sql          # solo si la BD está vacía
-eval-psicolaboral-web/supabase/seed.sql            # solo si la BD está vacía
-eval-psicolaboral-web/supabase/parte2_seguridad.sql
+schema.sql
+seed.sql
+parte3_completo.sql
 ```
 
-`parte2_seguridad.sql` es idempotente. Agrega `password_hash` a `cuentas`, lo
-rellena con BCrypt, crea `refresh_tokens` y protege esa tabla con RLS. **No
-elimina** la columna `password` ni las políticas `anon` actuales, para no romper
-el frontend mientras se migra.
+Para una base que ya tenía la Parte 3 anterior:
 
-### 2. Configurar variables de entorno
-
-```bash
-cd AquaChile
-cp .env.example .env      # Linux / macOS
-copy .env.example .env    # Windows
+```text
+parte4_origen_historial.sql
+parte5_ia_compatibilidad.sql
+parte7_ofertas_postulaciones.sql
+parte3_5_validacion.sql
 ```
 
-Edita `.env` con los datos reales. Para generar un secreto JWT:
+El esquema incluye tablas de cuentas, candidatos, solicitudes, evaluaciones,
+documentos, historial, configuración IA, ofertas, postulantes y postulaciones.
+
+### 2. Archivo `.env`
+
+Crear `AquaChile/.env`:
+
+```env
+SERVER_PORT=8080
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+DB_URL=jdbc:postgresql://HOST-POOLER:5432/postgres?sslmode=require
+DB_USERNAME=postgres.TU-PROJECT-REF
+DB_PASSWORD=TU_PASSWORD
+DB_DRIVER=org.postgresql.Driver
+DB_POOL_SIZE=5
+JPA_DDL_AUTO=validate
+FLYWAY_ENABLED=false
+
+JWT_SECRET=UN_SECRETO_DE_AL_MENOS_32_CARACTERES
+JWT_ACCESS_MINUTES=30
+JWT_REFRESH_DAYS=7
+
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+GOOGLE_REFRESH_TOKEN=...
+
+GROQ_API_KEY=...
+
+RESEND_API_KEY=...
+RESEND_FROM=AquaChile <onboarding@resend.dev>
+```
+
+Generar el secreto JWT:
 
 ```bash
 openssl rand -hex 48
 ```
 
-> El proyecto carga `.env` automáticamente mediante `spring.config.import`
-> desde `AquaChile/.env` o desde la raíz del repositorio (ver `application.yml`).
-> El archivo está en `.gitignore` y **nunca** debe subirse al repositorio.
+El archivo `.env` está ignorado por Git y no debe subirse.
 
 ### 3. Ejecutar
 
-```bash
-# Windows
-.\mvnw.cmd spring-boot:run
+Linux/macOS:
 
-# Linux / macOS
+```bash
+cd AquaChile
+bash mvnw spring-boot:run
+```
+
+Windows:
+
+```powershell
+cd AquaChile
+.\mvnw.cmd spring-boot:run
+```
+
+Si `mvnw` no tiene permisos:
+
+```bash
+chmod +x mvnw
 ./mvnw spring-boot:run
 ```
 
-La aplicación queda en `http://localhost:8080`.
+La API queda en:
 
-### Ejecutar desde IntelliJ IDEA
+```text
+http://localhost:8080
+```
 
-Para que IntelliJ use Java 17 y encuentre el `.env`:
-
-1. `File` → `Project Structure` → `Project`:
-   - **SDK:** JDK 17 (`C:\Program Files\Java\jdk-17` en Windows).
-   - **Language level:** `17`.
-2. `Settings` → `Build, Execution, Deployment` → `Build Tools` → `Maven` → `Runner`:
-   - **JRE:** `Project SDK (17)`.
-3. `Run` → `Edit Configurations` → `AquaChileApplication`:
-   - **JRE:** `Project SDK (17)`.
-   - **Working directory:** `...\evaluacion-psicolaboral-automation\AquaChile`.
-
-El backend también carga el `.env` si la Working directory es la raíz del
-repositorio, pero se recomienda apuntar a `AquaChile`.
-
-Al arrancar, el log debe mostrar una línea como:
+Verificar el log:
 
 ```text
 Base de datos activa: jdbc:postgresql://... (DB_URL cargada: true)
 ```
 
-Si muestra `H2 en memoria (DB_URL cargada: false)`, el `.env` no se cargó.
+Si aparece H2, el `.env` no se cargó.
+
+---
 
 ## URLs útiles
 
@@ -112,28 +167,14 @@ Si muestra `H2 en memoria (DB_URL cargada: false)`, el `.env` no se cargó.
 | Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | OpenAPI JSON | `http://localhost:8080/v3/api-docs` |
 
-La consola H2 está deshabilitada por defecto (`H2_CONSOLE_ENABLED=false`).
+Swagger expone las rutas de autenticación, solicitudes, usuarios, ofertas,
+postulaciones, catálogos y análisis IA.
 
-## Variables de entorno
-
-| Variable | Descripción | Ejemplo |
-|---|---|---|
-| `SERVER_PORT` | Puerto HTTP | `8080` |
-| `CORS_ALLOWED_ORIGINS` | Orígenes del frontend, separados por coma | `http://localhost:5173` |
-| `DB_URL` | JDBC del Session Pooler | `jdbc:postgresql://...:5432/postgres?sslmode=require` |
-| `DB_USERNAME` | Usuario del pooler | `postgres.<project-ref>` |
-| `DB_PASSWORD` | Contraseña de la base | — |
-| `DB_DRIVER` | Driver JDBC | `org.postgresql.Driver` |
-| `DB_POOL_SIZE` | Conexiones máximas | `5` |
-| `JPA_DDL_AUTO` | Validación del esquema | `validate` |
-| `JWT_SECRET` | Clave HMAC, mínimo 32 caracteres | — |
-| `JWT_ACCESS_MINUTES` | Vigencia del access token | `30` |
-| `JWT_REFRESH_DAYS` | Vigencia del refresh token | `7` |
-| `H2_CONSOLE_ENABLED` | Consola H2 (solo desarrollo) | `false` |
+---
 
 ## Autenticación
 
-### Login
+Login:
 
 ```bash
 curl -X POST http://localhost:8080/api/auth/login \
@@ -153,161 +194,261 @@ Respuesta:
     "id": 1,
     "correo": "admin@aquachile.cl",
     "nombre": "Administrador General",
-    "rol": "ADMIN",
-    "tituloRol": "Administrador de Sistemas RRHH",
-    "fechaAlta": "2026-08-01"
+    "rol": "ADMIN"
   }
 }
 ```
 
-Cada petición protegida debe enviar:
+Las rutas protegidas usan:
 
 ```http
 Authorization: Bearer <accessToken>
 ```
 
-- `POST /api/auth/refresh` renueva los tokens. El refresh token usado se revoca
-  y se entrega uno nuevo (rotación).
-- `POST /api/auth/logout` revoca el refresh token. Es público porque el propio
-  refresh token es la credencial.
-- `GET /api/auth/me` devuelve la cuenta autenticada.
+El refresh token rota en cada uso y se revoca en logout.
 
-## Endpoints
+---
+
+## Endpoints principales
 
 ### Autenticación
 
 | Método | Ruta | Acceso |
 |---|---|---|
-| `POST` | `/api/auth/login` | Público |
-| `POST` | `/api/auth/refresh` | Público |
-| `POST` | `/api/auth/logout` | Público (requiere refresh token) |
-| `GET` | `/api/auth/me` | Autenticado |
+| POST | `/api/auth/login` | Público |
+| POST | `/api/auth/refresh` | Público |
+| POST | `/api/auth/logout` | Público |
+| GET | `/api/auth/me` | Autenticado |
 
 ### Solicitudes
 
 | Método | Ruta | Acceso |
 |---|---|---|
-| `GET` | `/api/solicitudes` | Todos los roles |
-| `GET` | `/api/solicitudes/{id}` | Todos los roles |
-| `POST` | `/api/solicitudes` | Todos los roles |
-| `PUT` | `/api/solicitudes/{id}` | `ADMIN`, `EVALUADOR` |
-| `PATCH` | `/api/solicitudes/{id}/evaluacion` | `ADMIN`, `EVALUADOR` |
-| `DELETE` | `/api/solicitudes/{id}` | `ADMIN`, `EVALUADOR` |
+| GET | `/api/solicitudes` | ADMIN, ANALISTA, EVALUADOR |
+| GET | `/api/solicitudes/{id}` | ADMIN, ANALISTA, EVALUADOR |
+| POST | `/api/solicitudes` | ADMIN, ANALISTA, EVALUADOR |
+| PUT | `/api/solicitudes/{id}` | ADMIN, EVALUADOR |
+| PATCH | `/api/solicitudes/{id}/evaluacion` | ADMIN, EVALUADOR |
+| PATCH | `/api/solicitudes/{id}/estado` | ADMIN, EVALUADOR |
+| DELETE | `/api/solicitudes/{id}` | ADMIN, EVALUADOR |
+| POST | `/api/solicitudes/{id}/cv` | ADMIN, ANALISTA, EVALUADOR |
+| GET | `/api/solicitudes/{id}/cv` | ADMIN, ANALISTA, EVALUADOR |
+| POST | `/api/solicitudes/{id}/analizar-ia` | ADMIN, ANALISTA, EVALUADOR |
 
-Parámetros del listado:
+### Ofertas administrativas
 
-```text
-?busqueda=texto&estado=En proceso&page=0&size=10&sort=fechaSolicitud&direction=desc
-```
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/ofertas` | ADMIN, ANALISTA |
+| GET | `/api/ofertas/{id}` | ADMIN, ANALISTA |
+| POST | `/api/ofertas` | ADMIN, ANALISTA |
+| PUT | `/api/ofertas/{id}` | ADMIN, ANALISTA |
+| PATCH | `/api/ofertas/{id}/publicar` | ADMIN, ANALISTA |
+| PATCH | `/api/ofertas/{id}/despublicar` | ADMIN, ANALISTA |
+| DELETE | `/api/ofertas/{id}` | ADMIN, ANALISTA |
+| GET | `/api/ofertas/{id}/postulaciones` | ADMIN, ANALISTA |
 
-`estado` acepta `Pendiente`, `En proceso`, `Finalizada` o `TODOS`.
-`sort` acepta `id`, `fechaSolicitud`, `candidato`, `cargo` y `estado`.
+### Ofertas públicas y postulación
 
-### Usuarios (solo `ADMIN`)
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/ofertas/publicas` | Público |
+| GET | `/api/ofertas/publicas/{id}` | Público |
+| POST | `/api/ofertas/publicas/{id}/postular` | Público multipart |
 
-| Método | Ruta |
-|---|---|
-| `GET` | `/api/usuarios` |
-| `POST` | `/api/usuarios` |
-| `PUT` | `/api/usuarios/{id}` |
-| `DELETE` | `/api/usuarios/{id}` |
+La postulación usa `multipart/form-data`:
 
-### Catálogos (autenticado)
+- `datos`: JSON con nombre, RUT, correo, teléfono y observaciones.
+- `cv`: archivo PDF, DOC o DOCX de máximo 10 MB.
+
+### Postulaciones
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| PATCH | `/api/postulaciones/{id}/estado` | ADMIN, ANALISTA |
+| GET | `/api/postulaciones/{id}/cv` | ADMIN, ANALISTA |
+
+### Usuarios
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/usuarios` | ADMIN |
+| POST | `/api/usuarios` | ADMIN |
+| PUT | `/api/usuarios/{id}` | ADMIN |
+| DELETE | `/api/usuarios/{id}` | ADMIN |
+
+### Catálogos
 
 | Ruta | Contenido |
 |---|---|
 | `/api/catalogos/familias-cargo` | Familias de cargo |
 | `/api/catalogos/estados` | Estados de solicitud |
 | `/api/catalogos/resultados` | Resultados de evaluación |
-| `/api/catalogos/roles` | Roles del sistema |
+| `/api/catalogos/roles` | Roles |
+
+---
+
+## Flujo de postulación pública
+
+1. Se valida que la oferta esté publicada y tenga cupos.
+2. Se valida el CV por extensión, tamaño y firma del archivo.
+3. Se crea o actualiza el postulante por RUT.
+4. Se crea la carpeta de Drive `{nombre} - {RUT}`.
+5. Se sube el CV.
+6. Se guarda el `cv_drive_file_id`.
+7. Se crea la postulación.
+8. Se crea automáticamente una solicitud de evaluación.
+9. Se enlaza la postulación con la solicitud.
+10. Se envía correo de confirmación si Resend está configurado.
+
+Si falla el guardado en base después de subir el CV, el backend intenta borrar el
+archivo de Drive.
+
+---
+
+## Integración IA
+
+Endpoint:
+
+```text
+POST /api/solicitudes/{id}/analizar-ia
+```
+
+El backend:
+
+1. Descarga el CV desde Drive.
+2. Extrae el texto con Apache Tika.
+3. Anonimiza correo, teléfono y RUT.
+4. Envía el CV y el perfil del cargo a Groq.
+5. Guarda el resultado en `evaluacion.analisisIa`.
+
+La IA es solo un apoyo. No decide contrataciones.
+
+Requiere `GROQ_API_KEY`.
+
+---
 
 ## Roles
 
-| Rol | Permisos |
-|---|---|
-| `ANALISTA` | Consultar solicitudes y crear nuevas. No edita, evalúa ni elimina. |
-| `EVALUADOR` | Todo lo anterior + editar, evaluar y eliminar solicitudes. |
-| `ADMIN` | Todo lo anterior + gestión de usuarios institucionales. |
+| Rol | Solicitudes | Ofertas | Usuarios | Config IA |
+|---|---|---|---|---|
+| ADMIN | Sí | Sí | Sí | Sí |
+| ANALISTA | Sí | Sí | No | No |
+| EVALUADOR | Sí | No | No | No |
+
+Las restricciones se aplican en backend con `@PreAuthorize`.
+
+---
+
+## Pruebas
+
+```bash
+cd AquaChile
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+bash mvnw verify
+```
+
+En Windows:
+
+```powershell
+.\mvnw.cmd verify
+```
+
+Incluye:
+
+- JUnit 5.
+- Mockito.
+- JaCoCo con umbral de 85%.
+- Pruebas de autenticación, JWT, solicitudes, ofertas, postulaciones, cuentas,
+  CV y controladores.
+
+Reporte:
+
+```text
+AquaChile/target/site/jacoco/index.html
+```
+
+Estado actual:
+
+- 54 pruebas.
+- Cobertura de líneas: 85.68%.
+- Build: correcto.
+
+---
+
+## Seguridad
+
+- JWT con access token y refresh token rotativo.
+- Passwords con BCrypt.
+- Refresh tokens almacenados como hash SHA-256.
+- Endpoints administrativos protegidos por rol.
+- Rutas públicas limitadas.
+- Rate limiting por IP.
+- Validación de CV por extensión, tamaño y firma.
+- Credenciales fuera del repositorio.
+- No exponer `DB_PASSWORD`, `JWT_SECRET`, `GOOGLE_CLIENT_SECRET`,
+  `GOOGLE_REFRESH_TOKEN`, `GROQ_API_KEY` ni `RESEND_API_KEY`.
+
+---
+
+## Problemas frecuentes
+
+### Backend arranca con H2
+
+El `.env` no se cargó. Revisar:
+
+- que exista `AquaChile/.env`;
+- que `DB_URL` esté definido;
+- que la working directory sea `AquaChile` o la raíz del repositorio;
+- el log `Base de datos activa`.
+
+### Error de CORS en el navegador
+
+Agregar el origen exacto a `CORS_ALLOWED_ORIGINS` y reiniciar el backend.
+
+Ejemplo:
+
+```env
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+### Google Drive responde `invalid_client`
+
+El Client ID/Secret no existe o no corresponde. Revisar Google Cloud Console.
+
+### Google Drive responde `invalid_grant`
+
+El refresh token está revocado, vencido o fue generado con otro Client ID/Secret.
+Generar uno nuevo con el mismo cliente y el scope de Drive.
+
+### IA no funciona
+
+Falta `GROQ_API_KEY` o la key no es válida.
+
+### Correos no llegan
+
+Revisar `RESEND_API_KEY`, `RESEND_FROM` y la verificación del dominio en Resend.
+El correo no bloquea la postulación.
+
+---
 
 ## Estructura
 
 ```text
 AquaChile/
 ├── src/main/java/cl/aquachile/evalpsi/
-│   ├── AquaChileApplication.java
-│   ├── config/          # Seguridad, CORS, JWT y OpenAPI
-│   ├── controller/      # Endpoints REST
-│   ├── dto/             # Request/Response (nunca se exponen entidades)
-│   ├── enums/           # Roles, estados y resultados
-│   ├── exception/       # Manejo global de errores
-│   ├── mapper/          # Entidad ↔ DTO
-│   ├── model/           # Entidades JPA
-│   ├── repository/      # Repositorios Spring Data
-│   ├── security/        # JWT, filtro y respuestas 401/403
-│   └── service/         # Lógica de negocio
+│   ├── config/
+│   ├── controller/
+│   ├── dto/
+│   ├── enums/
+│   ├── exception/
+│   ├── mapper/
+│   ├── model/
+│   ├── repository/
+│   ├── security/
+│   └── service/
+├── src/test/java/
 ├── src/main/resources/application.yml
 ├── .env.example
 └── pom.xml
 ```
-
-## Notas de seguridad y compatibilidad
-
-- `cuentas.password` se conserva temporalmente porque el frontend actual todavía
-  la usa. El backend autentica con `password_hash` (BCrypt) y, si una cuenta
-  antigua no tiene hash, lo genera en su primer login exitoso.
-- Los refresh tokens se guardan **hasheados** (SHA-256) y se rotan en cada uso.
-- `refresh_tokens` tiene RLS activo y permisos revocados para `anon` y
-  `authenticated`.
-- Las políticas `anon CRUD` de `cuentas` y `solicitudes` siguen activas para no
-  romper el frontend. En la Parte 3, cuando React consuma esta API, se deben
-  eliminar y quitar la columna `password` (el SQL está comentado al final de
-  `parte2_seguridad.sql`).
-- El access token es stateless: si se elimina una cuenta, su token sigue válido
-  hasta que expire (30 minutos por defecto).
-
-## Solución de problemas
-
-### El login responde 500 y el log dice "H2 en memoria"
-
-Significa que el backend no encontró el `.env` y arrancó con la base H2 de
-respaldo, que no tiene las tablas de Supabase.
-
-1. Revisa la línea `Base de datos activa:` en el log.
-2. En IntelliJ, configura la **Working directory** en la carpeta `AquaChile`
-   (o en la raíz del repositorio).
-3. Confirma que existe `AquaChile/.env` y que tiene `DB_URL`.
-4. Detén y vuelve a iniciar la aplicación.
-
-El log correcto debe decir:
-
-```text
-Base de datos activa: jdbc:postgresql://... (DB_URL cargada: true)
-```
-
-### El login responde 401
-
-Las credenciales son incorrectas o la cuenta no existe. Prueba con las cuentas
-del `seed.sql` (`admin@aquachile.cl` / `123`).
-
-### El login responde 403
-
-El usuario existe y la contraseña es correcta, pero su rol no tiene permiso
-para esa operación.
-
-## Compilar y ejecutar el JAR
-
-```bash
-./mvnw -B -DskipTests package
-java -jar target/aquachile-0.0.1-SNAPSHOT.jar
-```
-
-## Pruebas
-
-La Parte 3 agregará pruebas automatizadas. En la Parte 2 se verificó manualmente:
-
-- Login correcto/incorrecto y `/api/auth/me`.
-- Listado, creación, edición, evaluación y eliminación de solicitudes.
-- Restricciones por rol (`ANALISTA` recibe 403 al editar o listar usuarios).
-- CRUD de usuarios y respuestas sin contraseñas.
-- Rotación de refresh token y revocación en logout.
-- Persistencia y lectura del bloque `evaluacion` en `jsonb`.
