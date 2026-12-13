@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function TablaUsuarios({
   usuarios = [],
@@ -13,6 +13,17 @@ export default function TablaUsuarios({
   const [usuarioAEliminar, setUsuarioAEliminar] = useState(null);
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState('');
+  const [menuAbierto, setMenuAbierto] = useState(null);
+
+  useEffect(() => {
+    const cerrar = () => setMenuAbierto(null);
+    document.addEventListener('click', cerrar);
+    return () => document.removeEventListener('click', cerrar);
+  }, []);
+
+  const toggleMenu = (id) => {
+    setMenuAbierto((prev) => (prev === id ? null : id));
+  };
 
   // Filtrado seguro sobre el arreglo de usuarios
   const usuariosFiltrados = (usuarios || []).filter((user) => {
@@ -125,27 +136,52 @@ export default function TablaUsuarios({
                         </span>
                       </td>
                       <td className="text-end">
-                        <div className="btn-group btn-group-sm">
+                        <div className="d-inline-flex align-items-center position-relative">
                           <button
                             type="button"
-                            className="btn btn-outline-secondary"
-                            onClick={() => onEditarUsuario(u)}
-                            title="Editar Datos"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            disabled={esUsuarioEnSesion}
-                            onClick={() => {
-                              setErrorEliminar('');
-                              setUsuarioAEliminar(u);
+                            className="btn btn-outline-secondary btn-sm px-2"
+                            aria-label="Más acciones"
+                            title="Más acciones"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleMenu(u.id);
                             }}
-                            title={esUsuarioEnSesion ? 'No puedes eliminar tu propia cuenta en sesión' : 'Eliminar Cuenta'}
                           >
-                            Borrar
+                            <i className="bi bi-three-dots-vertical"></i>
                           </button>
+
+                          {menuAbierto === u.id && (
+                            <div
+                              className="dropdown-menu show shadow-sm position-absolute end-0 mt-1 py-1"
+                              style={{ top: '100%', zIndex: 1060, minWidth: '190px' }}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                className="dropdown-item small py-2"
+                                onClick={() => {
+                                  onEditarUsuario(u);
+                                  setMenuAbierto(null);
+                                }}
+                              >
+                                <i className="bi bi-pencil me-2 text-secondary"></i>Editar
+                              </button>
+                              <div className="dropdown-divider my-1"></div>
+                              <button
+                                type="button"
+                                className="dropdown-item small py-2 text-danger"
+                                disabled={esUsuarioEnSesion}
+                                title={esUsuarioEnSesion ? 'No puedes eliminar tu propia cuenta en sesión' : 'Eliminar Cuenta'}
+                                onClick={() => {
+                                  setErrorEliminar('');
+                                  setUsuarioAEliminar(u);
+                                  setMenuAbierto(null);
+                                }}
+                              >
+                                <i className="bi bi-trash me-2"></i>Eliminar
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </td>
                     </tr>

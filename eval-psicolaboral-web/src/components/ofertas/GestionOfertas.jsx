@@ -55,6 +55,17 @@ export default function GestionOfertas({ cuentas = [] }) {
   const [ofertaPostulaciones, setOfertaPostulaciones] = useState(null);
   const [postulaciones, setPostulaciones] = useState([]);
   const [cargandoPostulaciones, setCargandoPostulaciones] = useState(false);
+  const [menuAbierto, setMenuAbierto] = useState(null);
+
+  useEffect(() => {
+    const cerrar = () => setMenuAbierto(null);
+    document.addEventListener('click', cerrar);
+    return () => document.removeEventListener('click', cerrar);
+  }, []);
+
+  const toggleMenu = (id) => {
+    setMenuAbierto((prev) => (prev === id ? null : id));
+  };
 
   const cargarOfertas = async () => {
     setCargando(true);
@@ -351,13 +362,63 @@ export default function GestionOfertas({ cuentas = [] }) {
                       </span>
                     </td>
                     <td className="text-end">
-                      <div className="btn-group btn-group-sm">
-                        <button type="button" className="btn btn-outline-secondary" onClick={() => abrirEdicion(oferta)}>Editar</button>
-                        <button type="button" className="btn btn-outline-primary" onClick={() => alternarPublicacion(oferta)}>
+                      <div className="d-inline-flex align-items-center gap-1 position-relative">
+                        <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => alternarPublicacion(oferta)}>
                           {oferta.publicada ? 'Despublicar' : 'Publicar'}
                         </button>
-                        <button type="button" className="btn btn-outline-dark" onClick={() => verPostulaciones(oferta)}>Postulaciones</button>
-                        <button type="button" className="btn btn-outline-danger" onClick={() => borrar(oferta)}>Eliminar</button>
+
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm px-2"
+                          aria-label="Más acciones"
+                          title="Más acciones"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleMenu(oferta.id);
+                          }}
+                        >
+                          <i className="bi bi-three-dots-vertical"></i>
+                        </button>
+
+                        {menuAbierto === oferta.id && (
+                          <div
+                            className="dropdown-menu show shadow-sm position-absolute end-0 mt-1 py-1"
+                            style={{ top: '100%', zIndex: 1060, minWidth: '190px' }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              className="dropdown-item small py-2"
+                              onClick={() => {
+                                abrirEdicion(oferta);
+                                setMenuAbierto(null);
+                              }}
+                            >
+                              <i className="bi bi-pencil me-2 text-secondary"></i>Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="dropdown-item small py-2"
+                              onClick={() => {
+                                verPostulaciones(oferta);
+                                setMenuAbierto(null);
+                              }}
+                            >
+                              <i className="bi bi-people me-2 text-primary"></i>Postulaciones
+                            </button>
+                            <div className="dropdown-divider my-1"></div>
+                            <button
+                              type="button"
+                              className="dropdown-item small py-2 text-danger"
+                              onClick={() => {
+                                borrar(oferta);
+                                setMenuAbierto(null);
+                              }}
+                            >
+                              <i className="bi bi-trash me-2"></i>Eliminar
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>

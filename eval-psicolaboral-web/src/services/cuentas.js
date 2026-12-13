@@ -18,7 +18,7 @@ export async function listarCuentas() {
   return (data || []).map(mapearCuenta);
 }
 
-export async function crearCuenta(cuenta, usuarioId = null) {
+export async function crearCuenta(cuenta) {
   const u = await api.post("/api/usuarios", {
     correo: cuenta.correo,
     password: cuenta.password,
@@ -29,7 +29,7 @@ export async function crearCuenta(cuenta, usuarioId = null) {
   return mapearCuenta(u);
 }
 
-export async function actualizarCuenta(cuenta, usuarioId = null) {
+export async function actualizarCuenta(cuenta) {
   const u = await api.put(`/api/usuarios/${cuenta.id}`, {
     correo: cuenta.correo,
     password: cuenta.password || cuenta.nuevaPassword || null,
@@ -40,7 +40,7 @@ export async function actualizarCuenta(cuenta, usuarioId = null) {
   return mapearCuenta(u);
 }
 
-export async function eliminarCuenta(id, usuarioId = null) {
+export async function eliminarCuenta(id) {
   await api.del(`/api/usuarios/${id}`);
 }
 
