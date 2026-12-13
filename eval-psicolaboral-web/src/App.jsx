@@ -50,7 +50,9 @@ export default function App() {
   const [catalogos, setCatalogos] = useState(CATALOGOS_DEMO);
   const [usuarioActual, setUsuarioActual] = useState(leerSesionGuardada);
   const [modoDemo, setModoDemo] = useState(!supabaseConfigurado);
-  const [cargando, setCargando] = useState(supabaseConfigurado);
+  const [cargando, setCargando] = useState(
+    supabaseConfigurado && backendApi.estaAutenticado()
+  );
   const mostrarAccesosDemo =
     modoDemo ||
     import.meta.env.DEV ||
@@ -58,7 +60,6 @@ export default function App() {
 
   useEffect(() => {
     if (!backendApi.estaAutenticado()) {
-      setCargando(false);
       return undefined;
     }
 
@@ -76,7 +77,7 @@ export default function App() {
         setSolicitudes(solicitudesDb);
         setCatalogos(catalogosDb);
         setModoDemo(false);
-      } catch (error) {
+      } catch {
         if (!activo) return;
         setSolicitudes(SOLICITUDES_INICIALES);
         setCatalogos(CATALOGOS_DEMO);
@@ -89,7 +90,7 @@ export default function App() {
         try {
           const cuentasDb = await listarCuentas();
           if (activo) setCuentas(cuentasDb);
-        } catch (error) {
+        } catch {
           if (activo) setCuentas(CUENTAS_AUTORIZADAS);
         }
       }
@@ -120,19 +121,19 @@ export default function App() {
   const cargarDatosSesion = async (usuario) => {
     try {
       setSolicitudes(await listarSolicitudes());
-    } catch (error) {
+    } catch {
       // se deja vacío si falla
     }
     if (usuario && usuario.rol === 'ADMIN') {
       try {
         setCuentas(await listarCuentas());
-      } catch (error) {
+      } catch {
         // se deja vacío si falla
       }
     }
     try {
       setCatalogos(await listarCatalogos());
-    } catch (error) {
+    } catch {
       setCatalogos(CATALOGOS_DEMO);
     }
   };

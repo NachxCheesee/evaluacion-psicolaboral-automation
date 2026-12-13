@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
@@ -35,8 +36,10 @@ import cl.aquachile.evalpsi.exception.NotFoundException;
 import cl.aquachile.evalpsi.exception.PostulacionesExcedidasException;
 import cl.aquachile.evalpsi.model.Evaluacion;
 import cl.aquachile.evalpsi.model.Oferta;
+import cl.aquachile.evalpsi.model.Postulacion;
 import cl.aquachile.evalpsi.model.Postulante;
 import cl.aquachile.evalpsi.model.Solicitud;
+import cl.aquachile.evalpsi.repository.PostulacionRepository;
 import cl.aquachile.evalpsi.repository.SolicitudRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +56,12 @@ class SolicitudServiceTest {
 
     @Mock
     private CvValidator cvValidator;
+
+    @Mock
+    private IaService iaService;
+
+    @Mock
+    private PostulacionRepository postulacionRepository;
 
     @InjectMocks
     private SolicitudService solicitudService;
@@ -184,6 +193,39 @@ class SolicitudServiceTest {
         when(googleDriveService.descargar("file-1"))
                 .thenReturn(new GoogleDriveService.Archivo("cv.pdf", "application/pdf", new byte[]{1}));
         assertNotNull(solicitudService.descargarCv(1L));
+    }
+
+
+    @Test
+    void analizaCvConPerfilDeOfertaYFallbackSinCv() {
+        solicitud.setCvDriveFileId("file-1");
+        solicitud.setFamiliaCargo("Operario Calificado");
+        Oferta oferta = Oferta.builder()
+                .cargo("Operario")
+                .descripcion("Descripcion")
+                .funciones("Funciones")
+                .requisitos("Requisitos")
+                .build();
+        when(solicitudRepository.findById(1L)).thenReturn(Optional.of(solicitud));
+        when(googleDriveService.descargar("file-1"))
+                .thenReturn(new GoogleDriveService.Archivo("cv.pdf", "application/pdf", new byte[]{1}));
+        when(postulacionRepository.findBySolicitudId(1L))
+                .thenReturn(Optional.of(Postulacion.builder().oferta(oferta).build()));
+        when(iaService.analizarCv(any(byte[].class), anyString(), anyString()))
+                .thenReturn(Map.of("porcentajeCompatibilidad", 80));
+        when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var resultado = solicitudService.analizarIa(1L);
+        assertEquals(80, resultado.get("porcentajeCompatibilidad"));
+        assertEquals(80, solicitud.getEvaluacion().getAnalisisIa().get("porcentajeCompatibilidad"));
+
+        when(postulacionRepository.findBySolicitudId(1L)).thenReturn(Optional.empty());
+        when(iaService.analizarCv(any(byte[].class), anyString(), anyString()))
+                .thenReturn(Map.of("resumen", "ok"));
+        assertEquals("ok", solicitudService.analizarIa(1L).get("resumen"));
+
+        solicitud.setCvDriveFileId(null);
+        assertThrows(NotFoundException.class, () -> solicitudService.analizarIa(1L));
     }
 
     @Test

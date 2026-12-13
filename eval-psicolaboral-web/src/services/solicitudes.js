@@ -72,17 +72,17 @@ export async function listarSolicitudes() {
   return (data.content || []).map(mapearSolicitud);
 }
 
-export async function crearSolicitud(solicitud, usuarioId = null) {
+export async function crearSolicitud(solicitud) {
   const s = await api.post("/api/solicitudes", aBackend(solicitud));
   return mapearSolicitud(s);
 }
 
-export async function actualizarSolicitud(solicitud, usuarioId = null) {
+export async function actualizarSolicitud(solicitud) {
   const s = await api.put(`/api/solicitudes/${solicitud.id}`, aBackend(solicitud));
   return mapearSolicitud(s);
 }
 
-export async function guardarEvaluacion(solicitud, usuarioId = null) {
+export async function guardarEvaluacion(solicitud) {
   const body = {
     estado: solicitud.estado,
     evaluacion: {
@@ -97,7 +97,7 @@ export async function guardarEvaluacion(solicitud, usuarioId = null) {
   return mapearSolicitud(s);
 }
 
-export async function eliminarSolicitud(id, usuarioId = null) {
+export async function eliminarSolicitud(id) {
   await api.del(`/api/solicitudes/${id}`);
 }
 

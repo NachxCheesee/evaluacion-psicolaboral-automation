@@ -34,7 +34,7 @@ export default function LoginPage({ onLogin, mostrarAccesosDemo = false }) {
   };
 
   return (
-    <div className="min-vh-100 d-flex flex-column justify-content-center align-items-center bg-light py-4 px-3">
+    <div className="min-vh-100 d-flex flex-column justify-content-center align-items-center login-background py-4 px-3">
       <div className="card shadow-sm border-0" style={{ maxWidth: '440px', width: '100%' }}>
         <div className="card-body p-4">
           <div className="text-center mb-4">

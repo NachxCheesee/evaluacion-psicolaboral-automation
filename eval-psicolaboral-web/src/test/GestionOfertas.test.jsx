@@ -86,6 +86,7 @@ describe('GestionOfertas', () => {
     await screen.findByText('Operario');
     const user = userEvent.setup();
 
+    await user.click(screen.getByTitle('Más acciones'));
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     await user.click(screen.getByRole('button', { name: /Guardar oferta/i }));
     await waitFor(() => expect(actualizarOferta).toHaveBeenCalled());
@@ -93,6 +94,7 @@ describe('GestionOfertas', () => {
     await user.click(screen.getByRole('button', { name: 'Publicar' }));
     await waitFor(() => expect(publicarOferta).toHaveBeenCalled());
 
+    await user.click(screen.getByTitle('Más acciones'));
     await user.click(screen.getByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(eliminarOferta).toHaveBeenCalled());
   });
@@ -102,6 +104,7 @@ describe('GestionOfertas', () => {
     await screen.findByText('Operario');
     const user = userEvent.setup();
 
+    await user.click(screen.getByTitle('Más acciones'));
     await user.click(screen.getByRole('button', { name: 'Postulaciones' }));
     expect(await screen.findByText('Juan Pérez')).toBeInTheDocument();
 
