@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 import { SOLICITUDES_INICIALES, CUENTAS_AUTORIZADAS } from './data/mockData';
 import { supabaseConfigurado } from './lib/supabaseClient';
@@ -15,7 +15,6 @@ import {
 } from './services/solicitudes';
 import {
   listarCuentas,
-  loginUsuario,
   crearCuenta,
   actualizarCuenta,
   eliminarCuenta
@@ -40,26 +39,50 @@ function leerSesionGuardada() {
   }
 }
 
+const CLAVE_MODO_DEMO = 'aquachile_modo_demo';
+
+function leerModoDemoInicial() {
+  try {
+    const guardado = sessionStorage.getItem(CLAVE_MODO_DEMO);
+    if (guardado === '1') return true;
+    if (guardado === '0') return false;
+  } catch {
+    // Sin sessionStorage disponible: se usa el valor por defecto.
+  }
+  return !supabaseConfigurado;
+}
+
+function guardarModoDemo(valor) {
+  try {
+    sessionStorage.setItem(CLAVE_MODO_DEMO, valor ? '1' : '0');
+  } catch {
+    // Sin sessionStorage disponible: no se persiste el modo.
+  }
+}
+
 export default function App() {
+  const modoDemoInicial = leerModoDemoInicial();
   const [solicitudes, setSolicitudes] = useState(
-    supabaseConfigurado ? [] : SOLICITUDES_INICIALES
+    modoDemoInicial ? SOLICITUDES_INICIALES : []
   );
   const [cuentas, setCuentas] = useState(
-    supabaseConfigurado ? [] : CUENTAS_AUTORIZADAS
+    modoDemoInicial ? CUENTAS_AUTORIZADAS : []
   );
   const [catalogos, setCatalogos] = useState(CATALOGOS_DEMO);
   const [usuarioActual, setUsuarioActual] = useState(leerSesionGuardada);
-  const [modoDemo, setModoDemo] = useState(!supabaseConfigurado);
+  const [modoDemo, setModoDemo] = useState(modoDemoInicial);
+  const [avisoModo, setAvisoModo] = useState('');
   const [cargando, setCargando] = useState(
-    supabaseConfigurado && backendApi.estaAutenticado()
+    !modoDemoInicial && backendApi.estaAutenticado()
   );
   const mostrarAccesosDemo =
-    modoDemo ||
-    import.meta.env.DEV ||
-    import.meta.env.VITE_MOSTRAR_ACCESOS_DEMO === 'true';
+    modoDemo || import.meta.env.VITE_MOSTRAR_ACCESOS_DEMO === 'true';
+  const ubicacion = useLocation();
+  const mostrarToggleModo =
+    ubicacion.pathname === '/login' || ubicacion.pathname.startsWith('/panel');
 
   useEffect(() => {
-    if (!backendApi.estaAutenticado()) {
+    if (modoDemo || !backendApi.estaAutenticado()) {
       return undefined;
     }
 
@@ -76,14 +99,16 @@ export default function App() {
         if (!activo) return;
         setSolicitudes(solicitudesDb);
         setCatalogos(catalogosDb);
-        setModoDemo(false);
       } catch {
         if (!activo) return;
+        // El backend no respondió: pasamos a modo demostración.
+        setModoDemo(true);
+        guardarModoDemo(true);
         setSolicitudes(SOLICITUDES_INICIALES);
         setCatalogos(CATALOGOS_DEMO);
-        setModoDemo(true);
-      } finally {
-        if (activo) setCargando(false);
+        setCuentas(CUENTAS_AUTORIZADAS);
+        setCargando(false);
+        return;
       }
 
       if (usuario?.rol === 'ADMIN') {
@@ -91,15 +116,18 @@ export default function App() {
           const cuentasDb = await listarCuentas();
           if (activo) setCuentas(cuentasDb);
         } catch {
-          if (activo) setCuentas(CUENTAS_AUTORIZADAS);
+          // Se conservan las cuentas actuales.
         }
       }
+      if (activo) setCargando(false);
     }
 
     cargarDatos();
     return () => {
       activo = false;
     };
+    // Se ejecuta una sola vez al montar; el modo se controla con el botón.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -139,44 +167,35 @@ export default function App() {
   };
 
   const handleLogin = async (correo, password) => {
+    if (modoDemo) {
+      const encontrado = cuentas.find(
+        (cuenta) =>
+          cuenta.correo.toLowerCase() === correo.trim().toLowerCase() &&
+          cuenta.password === password
+      );
+
+      if (!encontrado) {
+        throw new Error(
+          'Credenciales incorrectas. Verifique el usuario de demostración.'
+        );
+      }
+
+      setUsuarioActual(encontrado);
+      return encontrado;
+    }
+
     try {
       const encontrado = await backendApi.login(correo, password);
       setUsuarioActual(encontrado);
       setModoDemo(false);
-      cargarDatosSesion(encontrado);
+      guardarModoDemo(false);
+      await cargarDatosSesion(encontrado);
       return encontrado;
     } catch (backendError) {
-      if (modoDemo) {
-        const encontrado = cuentas.find(
-          (cuenta) =>
-            cuenta.correo.toLowerCase() === correo.trim().toLowerCase() &&
-            cuenta.password === password
-        );
-
-        if (!encontrado) {
-          throw new Error(
-            'Credenciales incorrectas. Verifique su correo corporativo y contraseña.',
-            { cause: backendError }
-          );
-        }
-
-        setUsuarioActual(encontrado);
-        return encontrado;
-      }
-
-      try {
-        const encontrado = await loginUsuario(correo, password);
-        if (!encontrado) {
-          throw new Error('Credenciales incorrectas.', { cause: backendError });
-        }
-        setUsuarioActual(encontrado);
-        return encontrado;
-      } catch (supabaseError) {
-        throw new Error(
-          backendError.message || 'No fue posible iniciar sesión. Verifique sus credenciales.',
-          { cause: supabaseError }
-        );
-      }
+      throw new Error(
+        backendError.message || 'No fue posible iniciar sesión. Verifique sus credenciales.',
+        { cause: backendError }
+      );
     }
   };
 
@@ -337,17 +356,90 @@ export default function App() {
     await refrescarCuentas();
   };
 
+  const alternarModoDemo = async () => {
+    if (!modoDemo) {
+      // Modo funcional -> demostración
+      setModoDemo(true);
+      guardarModoDemo(true);
+      setSolicitudes(SOLICITUDES_INICIALES);
+      setCatalogos(CATALOGOS_DEMO);
+      setCuentas(CUENTAS_AUTORIZADAS);
+      setAvisoModo('');
+      return;
+    }
+
+    // Modo demostración -> funcional (datos reales)
+    setAvisoModo('');
+
+    if (!backendApi.estaAutenticado()) {
+      setModoDemo(false);
+      guardarModoDemo(false);
+      setUsuarioActual(null);
+      setSolicitudes([]);
+      setCatalogos(CATALOGOS_DEMO);
+      setCuentas([]);
+      return;
+    }
+
+    setCargando(true);
+    try {
+      const [solicitudesDb, catalogosDb] = await Promise.all([
+        listarSolicitudes(),
+        listarCatalogos()
+      ]);
+      setSolicitudes(solicitudesDb);
+      setCatalogos(catalogosDb);
+
+      if (backendApi.obtenerUsuario()?.rol === 'ADMIN') {
+        try {
+          setCuentas(await listarCuentas());
+        } catch {
+          setCuentas([]);
+        }
+      } else {
+        setCuentas([]);
+      }
+
+      setModoDemo(false);
+      guardarModoDemo(false);
+    } catch {
+      // Sin conexión: mantenemos la demostración para no quedar con datos vacíos.
+      setModoDemo(true);
+      guardarModoDemo(true);
+      setSolicitudes(SOLICITUDES_INICIALES);
+      setCatalogos(CATALOGOS_DEMO);
+      setCuentas(CUENTAS_AUTORIZADAS);
+      setAvisoModo(
+        'No se pudo conectar con el servidor. Se mantiene el modo demostración.'
+      );
+      setTimeout(() => setAvisoModo(''), 5000);
+    } finally {
+      setCargando(false);
+    }
+  };
+
   if (cargando) {
     return (
       <div className="min-vh-100 d-flex flex-column justify-content-center align-items-center bg-light gap-3">
         <div className="spinner-border text-primary" role="status"></div>
-        <span className="text-muted small">Cargando datos desde Supabase...</span>
+        <span className="text-muted small">Cargando datos...</span>
       </div>
     );
   }
 
   return (
     <>
+      {avisoModo && (
+        <div
+          className="position-fixed top-0 start-50 translate-middle-x mt-3 px-3"
+          style={{ zIndex: 2000 }}
+        >
+          <div className="alert alert-warning shadow-sm py-2 px-3 small mb-0" role="alert">
+            {avisoModo}
+          </div>
+        </div>
+      )}
+
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/home" element={<HomePage />} />
@@ -409,6 +501,32 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
+      {mostrarToggleModo && (
+        <div className="position-fixed bottom-0 end-0 p-3" style={{ zIndex: 1080 }}>
+          <button
+            type="button"
+            className="btn btn-sm btn-light border shadow d-flex align-items-center gap-2"
+            onClick={alternarModoDemo}
+            title={
+              modoDemo
+                ? 'Cambiar a modo funcional (datos reales)'
+                : 'Cambiar a modo demostración (datos de ejemplo)'
+            }
+          >
+            <span
+              className={`badge rounded-pill ${
+                modoDemo ? 'bg-warning text-dark' : 'bg-success'
+              }`}
+            >
+              {modoDemo ? 'DEMO' : 'REAL'}
+            </span>
+            <span className="fw-semibold">
+              {modoDemo ? 'Cambiar a modo real' : 'Cambiar a modo demo'}
+            </span>
+          </button>
+        </div>
+      )}
     </>
   );
 }
