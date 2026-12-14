@@ -252,17 +252,19 @@ export default function TablaSolicitudes({
                           <i className="bi bi-eye me-1"></i>Ver
                         </button>
 
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm px-2"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleMenu(item.id);
-                          }}
-                          title="Más acciones"
-                        >
-                          <i className="bi bi-three-dots-vertical"></i>
-                        </button>
+                        {(rol === 'ADMIN' || rol === 'EVALUADOR') && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm px-2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleMenu(item.id);
+                            }}
+                            title="Más acciones"
+                          >
+                            <i className="bi bi-three-dots-vertical"></i>
+                          </button>
+                        )}
 
                         {menuAbierto === item.id && (
                           <div
